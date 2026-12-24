@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>圣诞快乐 · 吃苹果特别版</title>
+<style>
+  :root {
+    --gold: #ffd67a;
+    --cream: #fff4dd;
+    --red: #e5484d;
+    --red-dark: #b3262b;
+    --panel: rgba(14, 22, 48, 0.72);
+    --panel-border: rgba(255, 236, 196, 0.28);
+    --mint: #7ee2b8;
+    --text: #fff4dd;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    color: var(--text); background: #0b1026; user-select: none;
+    touch-action: manipulation;
+  }
+  #game {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  }
+  #bg {
+    position: absolute; inset: -4%; width: 108%; height: 108%;
+    background: url("assets/background.jpg") center/cover no-repeat;
+    transition: transform 0.35s ease-out; z-index: 0;
+  }
+  #bg::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 45%, rgba(10,16,40,0) 30%, rgba(7,11,28,0.46) 100%);
+  }
+  #treeOverlay { position: absolute; inset: 0; pointer-events: none; }
+  .lamp {
+    position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
+    border-radius: 50%; background: var(--lc, #ffd67a); opacity: .12;
+    transition: opacity .3s, transform .3s, box-shadow .3s;
+  }
+  .lamp.on {
+    opacity: 1; transform: scale(1.1);
+    box-shadow: 0 0 8px 3px var(--lc, #ffd67a), 0 0 18px 6px var(--lc, #ffd67a);
+    animation: lampPop .45s cubic-bezier(.2,.9,.3,1.5);
+  }
+  @keyframes lampPop { 0% { transform: scale(.2); } 60% { transform: scale(1.45); } 100% { transform: scale(1.1); } }
+  #santa {
+    position: absolute; z-index: 3; width: clamp(150px, 24vw, 290px); pointer-events: none;
+    left: 112%; top: 8%; opacity: 0; filter: drop-shadow(0 14px 22px rgba(0,0,0,.4));
+  }
+  #santa.fly { animation: santaFly 6s linear forwards; }
+  @keyframes santaFly {
+    0% { left: 112%; top: 10%; opacity: 0; transform: rotate(6deg); }
+    8% { opacity: 1; }
+    50% { top: 5%; transform: rotate(3deg); }
+    92% { opacity: 1; }
+    100% { left: -36%; top: 12%; opacity: 0; transform: rotate(6deg); }
+  }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+
+  /* ---------- HUD ---------- */
+  .hud {
+    position: relative; z-index: 8; width: 100%; max-width: 980px;
+    display: flex; align-items: center; gap: 10px; padding: 14px 18px 0;
+    flex-wrap: wrap; justify-content: space-between;
+  }
+  .hud-left, .hud-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chip {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 999px; padding: 7px 14px; backdrop-filter: blur(8px);
+    font-size: 13px; letter-spacing: .02em; display: inline-flex; align-items: center; gap: 7px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.22);
+  }
+  .chip strong { color: var(--gold); font-size: 17px; font-variant-numeric: tabular-nums; }
+  .chip.mode-name { color: var(--cream); font-weight: 600; }
+  .chip.timer.urgent { border-color: #ff8d8d; animation: pulseWarn .6s infinite alternate; }
+  @keyframes pulseWarn { from { transform: scale(1); } to { transform: scale(1.06); } }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--panel-border);
+    background: var(--panel); color: var(--cream); cursor: pointer; font-size: 15px;
+    display: grid; place-items: center; backdrop-filter: blur(8px);
+  }
+  .icon-btn:hover { border-color: var(--gold); }
+
+  /* ---------- Stage ---------- */
+  .stage {
+    position: relative; z-index: 4; flex: 1; width: 100%;
+    display: flex; align-items: center; justify-content: center; min-height: 0;
+  }
+  #snowmanWrap {
+    position: relative; width: clamp(210px, 34vh, 340px); aspect-ratio: 508 / 720;
+    transform-origin: 50% 88%; animation: idleBreath 3.2s ease-in-out infinite;
+    will-change: transform; margin-top: 4vh;
+  }
+  #snowman {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+    filter: drop-shadow(0 18px 26px rgba(4, 8, 24, 0.55));
+  }
+  @keyframes idleBreath {
+    0%, 100% { transform: translateY(0) scale(1, 1); }
+    50% { transform: translateY(-5px) scale(1.012, 0.988); }
+  }
+  #snowmanWrap.prep { animation: prep .14s ease-out forwards; }
+  @keyframes prep { to { transform: translateY(10px) scale(1.06, 0.92) rotate(-2deg); } }
+  #snowmanWrap.bite { animation: biteMove .28s cubic-bezier(.2,.9,.3,1.4) forwards; }
+  @keyframes biteMove {
+    0% { transform: translateY(10px) scale(1.06, 0.92) rotate(-2deg); }
+    45% { transform: translateY(-10px) scale(0.96, 1.06) rotate(3deg); }
+    100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+  }
+  #snowmanWrap.chew { animation: chew .34s ease-in-out infinite; }
+  @keyframes chew {
+    0%, 100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+    25% { transform: translateY(2px) scale(1.025, 0.975) rotate(-2deg); }
+    75% { transform: translateY(-3px) scale(0.985, 1.02) rotate(2deg); }
+  }
+  #snowmanWrap.happy { animation: happyBounce .52s cubic-bezier(.2,.9,.3,1.3); }
+  @keyframes happyBounce {
+    0% { transform: translateY(0) scale(1,1); }
+    35% { transform: translateY(-26px) scale(.94, 1.08) rotate(-4deg); }
+    70% { transform: translateY(0) scale(1.08, .92) rotate(2deg); }
+    100% { transform: translateY(0) scale(1,1); }
+  }
+  #snowmanWrap.miss { animation: missShake .4s ease-in-out; }
+  @keyframes missShake {
+    0%,100% { transform: rotate(0); }
+    20% { transform: rotate(-7deg) translateX(-6px); }
+    50% { transform: rotate(6deg) translateX(6px); }
+    80% { transform: rotate(-3deg); }
+  }
+
+  /* ---------- Apple ---------- */
+  #flyingApple {
+    position: absolute; left: 0; top: 0; z-index: 7; width: 62px; height: 62px;
+    pointer-events: none; opacity: 0; will-change: transform, opacity;
+    transform-origin: 50% 50%;
+    filter: drop-shadow(0 10px 14px rgba(0,0,0,.35));
+  }
+  #trayApple {
+    position: absolute; z-index: 5; right: -10%; bottom: 16%;
+    width: clamp(58px, 9vh, 80px); height: clamp(58px, 9vh, 80px);
+    pointer-events: none; opacity: .96;
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,.35));
+    animation: trayFloat 2.6s ease-in-out infinite;
+  }
+  @keyframes trayFloat {
+    0%, 100% { transform: translateY(0) rotate(-6deg); }
+    50% { transform: translateY(-9px) rotate(4deg); }
+  }
+  #trayApple.gold { filter: drop-shadow(0 0 18px rgba(255, 214, 122, .95)) drop-shadow(0 8px 12px rgba(0,0,0,.35)); }
+
+  /* ---------- Speech bubble ---------- */
+  #bubble {
+    position: absolute; z-index: 7; top: -11%; left: 50%; max-width: min(230px, 70vw);
+    background: rgba(255, 248, 232, .96); color: #3b2b3d; font-size: 14px; font-weight: 600;
+    padding: 10px 15px; border-radius: 16px 16px 4px 16px;
+    box-shadow: 0 10px 24px rgba(0,0,0,.25); opacity: 0;
+    transform: translate(-50%, 8px) scale(.9); transition: opacity .22s, transform .22s;
+    pointer-events: none; text-align: center;
+  }
+  #bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  /* ---------- Rhythm meter (Mode C) ---------- */
+  #rhythmBox {
+    position: relative; z-index: 8; width: min(92vw, 520px); margin-bottom: 8px;
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px;
+    padding: 10px 14px 12px; backdrop-filter: blur(8px); display: none;
+  }
+  #rhythmBox.active { display: block; }
+  .rhythm-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px; color: var(--cream); }
+  .rhythm-head span:last-child { color: var(--gold); }
+  #track {
+    position: relative; height: 26px; border-radius: 999px;
+    background: rgba(255,255,255,.1); overflow: hidden; border: 1px solid rgba(255,255,255,.14);
+  }
+  #sweet {
+    position: absolute; top: 0; bottom: 0; left: 68%; width: 20%;
+    background: linear-gradient(90deg, rgba(126,226,184,.35), rgba(255,214,122,.75), rgba(126,226,184,.35));
+    border-left: 2px solid var(--mint); border-right: 2px solid var(--mint);
+  }
+  #cursor {
+    position: absolute; top: 50%; left: 0%; width: 18px; height: 18px;
+    margin-left: -9px; margin-top: -9px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--red); box-shadow: 0 0 12px rgba(255,255,255,.9);
+  }
+  #judgeText {
+    position: absolute; left: 50%; top: -34px; transform: translateX(-50%);
+    font-size: 15px; font-weight: 700; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,.6);
+    opacity: 0; transition: opacity .18s; pointer-events: none;
+  }
+  #judgeText.show { opacity: 1; }
+
+  /* ---------- Control ---------- */
+  .controls {
+    position: relative; z-index: 8; width: 100%; max-width: 980px;
+    padding: 0 18px max(20px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  #feedBtn {
+    position: relative; border: none; cursor: pointer;
+    padding: 14px 38px 14px 28px; border-radius: 999px;
+    background: linear-gradient(180deg, #f2615e 0%, var(--red) 55%, var(--red-dark) 100%);
+    color: #fff; font-size: clamp(17px, 2.4vw, 21px); font-weight: 700;
+    letter-spacing: .05em; display: inline-flex; align-items: center; gap: 12px;
+    box-shadow: 0 8px 0 #8e1b20, 0 14px 34px rgba(229,72,77,.45), inset 0 2px 0 rgba(255,255,255,.35);
+    transition: transform .08s, box-shadow .08s;
+  }
+  #feedBtn img { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+  #feedBtn:active, #feedBtn.pressed {
+    transform: translateY(6px); box-shadow: 0 2px 0 #8e1b20, 0 6px 18px rgba(229,72,77,.4), inset 0 2px 0 rgba(255,255,255,.25);
+  }
+  #feedBtn:disabled { opacity: .75; cursor: default; }
+  .hint { font-size: 12px; color: rgba(255,244,221,.75); text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 12, 30, .72); backdrop-filter: blur(8px); padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    width: min(94vw, 720px); max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(160deg, rgba(26,37,74,.96), rgba(14,20,45,.97));
+    border: 1px solid rgba(255,224,168,.32); border-radius: 24px;
+    padding: clamp(22px, 4vw, 36px); box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    text-align: center;
+  }
+  .card h1 {
+    margin: 0 0 6px; font-family: "Noto Serif SC", "Songti SC", serif;
+    font-size: clamp(26px, 4.5vw, 40px); color: var(--gold); letter-spacing: .06em;
+  }
+  .card .lead { margin: 0 0 22px; font-size: 14px; color: rgba(255,244,221,.8); }
+  .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: left; }
+  @media (max-width: 900px) { .modes { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .modes { grid-template-columns: 1fr; } }
+  .chip.buff { border-color: var(--gold); color: var(--gold); }
+  .blessing {
+    margin: 16px auto 0; max-width: 520px; padding: 14px 18px; border-radius: 14px;
+    background: rgba(255,214,122,.1); border: 1px solid rgba(255,214,122,.35);
+    font-size: 13.5px; line-height: 1.75; color: var(--cream);
+  }
+  .blessing .copy-btn { margin-top: 10px; }
+  .mode-card {
+    border: 1px solid rgba(255,236,196,.22); border-radius: 16px; padding: 16px;
+    background: rgba(255,255,255,.05); cursor: pointer; transition: transform .15s, border-color .15s, background .15s;
+  }
+  .mode-card:hover { transform: translateY(-3px); border-color: var(--gold); background: rgba(255,214,122,.1); }
+  .mode-card .badge { font-size: 11px; color: var(--gold); letter-spacing: .1em; }
+  .mode-card h3 { margin: 6px 0 8px; font-size: 18px; color: var(--cream); }
+  .mode-card p { margin: 0; font-size: 12.5px; line-height: 1.65; color: rgba(255,244,221,.72); }
+  .best-line { margin-top: 18px; font-size: 13px; color: rgba(255,244,221,.7); }
+  .result-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
+  .stat { background: rgba(255,255,255,.06); border-radius: 14px; padding: 14px 8px; }
+  .stat .v { font-size: 26px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 12px; color: rgba(255,244,221,.7); margin-top: 4px; }
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .btn {
+    border: 1px solid rgba(255,236,196,.35); background: rgba(255,255,255,.08);
+    color: var(--cream); border-radius: 999px; padding: 10px 22px; font-size: 14px; cursor: pointer;
+  }
+  .btn.primary { background: linear-gradient(180deg, #f2615e, var(--red-dark)); border-color: transparent; font-weight: 700; }
+  .btn:hover { filter: brightness(1.12); }
+  /* ---------- Hub & submenus ---------- */
+  #hubOverlay { z-index: 30; background: rgba(8, 12, 30, .62); }
+  #submenuOverlay { z-index: 28; background: rgba(8, 12, 30, .72); }
+  #activityOverlay {
+    position: absolute; inset: 0; z-index: 16; display: none;
+    overflow: hidden; padding: 14px 18px max(18px, env(safe-area-inset-bottom));
+    flex-direction: column;
+  }
+  #activityOverlay:not(.hidden) { display: flex; }
+  body.activity-mode .hud, body.activity-mode .stage,
+  body.activity-mode .controls, body.activity-mode #rhythmBox,
+  body.activity-mode #startOverlay, body.activity-mode #resultOverlay { display: none !important; }
+  .hub-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 22px; }
+  @media (max-width: 560px) { .hub-cards { grid-template-columns: 1fr; } }
+  .hub-card {
+    position: relative; border-radius: 20px; padding: 26px 22px; cursor: pointer;
+    border: 1px solid rgba(255,236,196,.28); overflow: hidden; text-align: left;
+    background: rgba(255,255,255,.06); transition: transform .18s, border-color .18s;
+  }
+  .hub-card:hover { transform: translateY(-4px); border-color: var(--gold); }
+  .hub-card .tag { font-size: 11px; letter-spacing: .12em; color: var(--gold); }
+  .hub-card h2 { margin: 8px 0 8px; font-size: 26px; font-family: "Noto Serif SC", "Songti SC", serif; color: var(--cream); }
+  .hub-card p { margin: 0; font-size: 13px; line-height: 1.7; color: rgba(255,244,221,.75); }
+  .hub-card .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+  .hub-card .pill { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(255,214,122,.14); border: 1px solid rgba(255,214,122,.3); color: var(--cream); }
+  .hub-card.eve { background: linear-gradient(150deg, rgba(38,49,102,.9), rgba(16,24,54,.9)); }
+  .hub-card.day { background: linear-gradient(150deg, rgba(96,38,58,.9), rgba(26,24,56,.9)); }
+  .submenu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: left; margin-top: 16px; }
+  @media (max-width: 820px) { .submenu-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .submenu-grid { grid-template-columns: 1fr; } }
+  .sub-card {
+    border: 1px solid rgba(255,236,196,.22); border-radius: 14px; padding: 13px 14px;
+    background: rgba(255,255,255,.05); cursor: pointer; transition: transform .15s, border-color .15s;
+  }
+  .sub-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+  .sub-card .badge { font-size: 10px; color: var(--gold); letter-spacing: .08em; }
+  .sub-card h3 { margin: 5px 0 5px; font-size: 16px; color: var(--cream); }
+  .sub-card p { margin: 0; font-size: 12px; line-height: 1.55; color: rgba(255,244,221,.7); }
+  #toast {
+    position: absolute; z-index: 25; top: 76px; left: 50%; transform: translateX(-50%) translateY(-14px);
+    background: linear-gradient(90deg, rgba(229,72,77,.95), rgba(255,180,86,.95));
+    color: #fff; font-size: 14px; font-weight: 700; padding: 10px 20px; border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35); opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .float-score {
+    position: absolute; z-index: 9; font-weight: 800; font-size: 22px; pointer-events: none;
+    text-shadow: 0 3px 10px rgba(0,0,0,.65); animation: floatUp .95s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(.7); }
+    20% { opacity: 1; transform: translate(-50%, -16px) scale(1.12); }
+    100% { opacity: 0; transform: translate(-50%, -82px) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #snowmanWrap, #trayApple { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div id="game">
+  <div id="bg"><div id="treeOverlay"></div></div>
+  <img id="santa" src="assets/santa_sleigh.png" alt="圣诞老人雪橇" />
+  <canvas id="fx"></canvas>
+  <svg id="flyingApple" viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <mask id="biteMask0" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="white"/></mask>
+      <mask id="biteMask1" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="white"/><circle cx="90" cy="44" r="18" fill="black"/></mask>
+      <mask id="biteMask2" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="white"/><circle cx="90" cy="44" r="18" fill="black"/><circle cx="84" cy="66" r="14" fill="black"/></mask>
+      <mask id="biteMask3" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="white"/><circle cx="90" cy="44" r="18" fill="black"/><circle cx="84" cy="66" r="14" fill="black"/><circle cx="68" cy="54" r="15" fill="black"/></mask>
+    </defs>
+    <image id="appleImg" href="assets/apple_red.png" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet" mask="url(#biteMask0)"/>
+  </svg>
+
+  <div class="hud">
+    <div class="hud-left">
+      <span class="chip mode-name" id="modeChip">玩法 A · 治愈收集</span>
+      <span class="chip">苹果 <strong id="appleCount">0</strong></span>
+      <span class="chip">得分 <strong id="scoreVal">0</strong></span>
+      <span class="chip" id="comboChip">连击 <strong id="comboVal">0</strong></span>
+      <span class="chip" id="lampChip" style="display:none">圣诞树 <strong id="lampVal">0/24</strong></span>
+      <span class="chip buff" id="buffChip" style="display:none"></span>
+    </div>
+    <div class="hud-right">
+      <span class="chip timer" id="timerChip" style="display:none">剩余 <strong id="timerVal">30</strong>s</span>
+      <span class="chip">最高 <strong id="bestVal">0</strong></span>
+      <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">♪</button>
+      <button class="icon-btn" id="menuBtn" title="切换玩法" aria-label="切换玩法">☰</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div id="snowmanWrap">
+      <div id="bubble">平安夜快乐！喂我吃苹果吧～</div>
+      <img id="snowman" src="assets/snowman.png" alt="戴红帽的小雪人" />
+      <img id="trayApple" src="assets/apple_red.png" alt="" />
+    </div>
+  </div>
+
+  <div id="rhythmBox">
+    <div class="rhythm-head"><span>节奏判定 · 苹果进入甜蜜区时点击</span><span id="roundVal">第 1 / 20 次</span></div>
+    <div id="track">
+      <div id="sweet"></div>
+      <div id="cursor"></div>
+      <div id="judgeText"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="feedBtn"><img src="assets/apple_red.png" alt="" /><span id="feedLabel">喂小雪人吃苹果</span></button>
+    <div class="hint" id="hintLine">点击按钮 / 点击画面 / 按空格键，都可以喂苹果</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <h1 id="gameTitle">平安夜 · 吃苹果</h1>
+      <p class="lead" id="gameLead">和戴红帽的小雪人一起，把平安夜的苹果一口一口吃掉</p>
+      <div class="modes">
+        <div class="mode-card" data-mode="A">
+          <div class="badge">MODE A</div>
+          <h3>治愈收集</h3>
+          <p>不限时，点一次吃一颗。累计苹果解锁平安夜成就，金苹果随机掉落，慢慢享受就好。</p>
+        </div>
+        <div class="mode-card" data-mode="B">
+          <div class="badge">MODE B</div>
+          <h3>30 秒限时</h3>
+          <p>倒计时 30 秒，连点加速、连击加成。金苹果双倍分，圣诞袜额外加 3 秒，冲最高分！</p>
+        </div>
+        <div class="mode-card" data-mode="C">
+          <div class="badge">MODE C</div>
+          <h3>节奏判定</h3>
+          <p>20 次机会，苹果指针滑入甜蜜区时点击，触发「完美咬合」；踩准节奏拿 S 级评价。</p>
+        </div>
+        <div class="mode-card" data-mode="D">
+          <div class="badge">MODE D · 圣诞限定</div>
+          <h3>点亮圣诞树</h3>
+          <p>每吃一颗点亮树上一盏彩灯，集满 24 颗召唤圣诞老人雪橇，收获专属圣诞祝福卡。</p>
+        </div>
+      </div>
+      <div class="best-line" id="startBest">历史最高分：0</div>
+      <div class="btn-row"><button class="btn" id="appleMenuBack">返回首页</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="resultOverlay">
+    <div class="card">
+      <h1 id="resultTitle">平安夜快乐！</h1>
+      <p class="lead" id="resultSub">小雪人吃得好开心～</p>
+      <div class="result-stats">
+        <div class="stat"><div class="v" id="rScore">0</div><div class="k">本局得分</div></div>
+        <div class="stat"><div class="v" id="rApples">0</div><div class="k">吃掉苹果</div></div>
+        <div class="stat"><div class="v" id="rCombo">0</div><div class="k">最高连击</div></div>
+      </div>
+      <div class="blessing" id="blessingBox" style="display:none">
+        <div id="blessingText"></div>
+        <button class="btn copy-btn" id="copyBtn">复制圣诞祝福</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="againBtn">再来一局</button>
+        <button class="btn" id="switchBtn">切换玩法</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="activityOverlay" class="hidden"></div>
+
+  <div class="overlay hidden" id="submenuOverlay">
+    <div class="card">
+      <h1 id="submenuTitle">圣诞玩法</h1>
+      <p class="lead" id="submenuLead">挑一个喜欢的圣诞小游戏</p>
+      <div class="submenu-grid" id="submenuGrid"></div>
+      <div class="btn-row"><button class="btn" id="submenuBack">返回首页</button></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="hubOverlay">
+    <div class="card">
+      <h1 id="hubTitle">平安夜 · 圣诞节</h1>
+      <p class="lead">选择节日入口，进入对应的小游戏合集</p>
+      <div class="hub-cards">
+        <div class="hub-card eve" id="hubEve">
+          <div class="tag">DEC 24 · EVE</div>
+          <h2>平安夜入口</h2>
+          <p>陪戴红帽的小雪人吃苹果，治愈收集、限时冲分、节奏判定与点亮圣诞树。</p>
+          <div class="pill-row"><span class="pill">治愈收集</span><span class="pill">30 秒限时</span><span class="pill">节奏判定</span><span class="pill">点亮圣诞树</span></div>
+        </div>
+        <div class="hub-card day" id="hubDay">
+          <div class="tag">DEC 25 · CHRISTMAS</div>
+          <h2>圣诞入口</h2>
+          <p>拆礼物、做贺卡、雪夜寻物、装扮圣诞树、演奏铃儿响叮当、送礼与打雪仗。</p>
+          <div class="pill-row"><span class="pill">拆礼物盲盒</span><span class="pill">贺卡工坊</span><span class="pill">雪夜寻物</span><span class="pill">装扮圣诞树</span><span class="pill">铃儿响叮当</span><span class="pill">送礼</span><span class="pill">雪球大战</span></div>
+        </div>
+      </div>
+      <div class="best-line" id="hubBest">历史最高分：0</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const game = $("game"), bg = $("bg"), fx = $("fx"), stage = $("stage");
+  const snowmanWrap = $("snowmanWrap"), snowman = $("snowman"), trayApple = $("trayApple");
+  const flyingApple = $("flyingApple"), appleImg = $("appleImg"), bubble = $("bubble");
+  const feedBtn = $("feedBtn"), feedLabel = $("feedLabel"), hintLine = $("hintLine");
+  const scoreVal = $("scoreVal"), appleCount = $("appleCount"), comboVal = $("comboVal");
+  const timerChip = $("timerChip"), timerVal = $("timerVal"), bestVal = $("bestVal");
+  const modeChip = $("modeChip"), rhythmBox = $("rhythmBox"), cursor = $("cursor");
+  const judgeText = $("judgeText"), roundVal = $("roundVal"), toast = $("toast");
+  const startOverlay = $("startOverlay"), resultOverlay = $("resultOverlay");
+  const treeOverlay = $("treeOverlay"), santa = $("santa"), lampChip = $("lampChip"), lampVal = $("lampVal");
+  const buffChip = $("buffChip"), blessingBox = $("blessingBox"), blessingText = $("blessingText");
+
+  const isChristmas = (new Date().getMonth() === 11 && new Date().getDate() === 25);
+  const MODE_NAMES = { A: "玩法 A · 治愈收集", B: "玩法 B · 30 秒限时", C: "玩法 C · 节奏判定", D: "玩法 D · 点亮圣诞树" };
+  const ACHIEVEMENTS = [
+    { n: 5, t: "成就解锁 · 平安夜开场" },
+    { n: 10, t: "成就解锁 · 甜到心里" },
+    { n: 20, t: "成就解锁 · 苹果达人" },
+    { n: 35, t: "成就解锁 · 平安夜传说" }
+  ];
+  const LINES = ["咔嚓！好甜呀～", "再来一口！", isChristmas ? "圣诞快乐！" : "平安夜快乐！", "这个苹果真脆～", "幸福得冒泡了！", "谢谢你喂我吃苹果！"];
+  const BLESSING = "圣诞快乐！愿这个冬天有热可可、有甜苹果，也有人在乎你。\n—— 来自小雪人与圣诞老人的祝福";
+  const ITEMS = {
+    apple: { src: "assets/apple_red.png", isApple: true },
+    gold: { src: "assets/apple_gold.png", isApple: true },
+    gift: { src: "assets/gift.png", isApple: false },
+    ginger: { src: "assets/gingerbread.png", isApple: false },
+    star: { src: "assets/star_candy.png", isApple: false }
+  };
+  const TREE_POINTS = [
+    [1195,285],[1235,285],
+    [1170,325],[1215,325],[1260,325],
+    [1145,365],[1185,365],[1225,365],[1265,365],
+    [1125,410],[1165,410],[1205,410],[1245,410],[1285,410],
+    [1105,455],[1145,455],[1185,455],[1225,455],[1265,455],[1305,455],
+    [1100,505],[1140,505],[1180,505],[1220,505]
+  ];
+  const LAMP_COLORS = ["#ffd67a", "#ff7b7b", "#7ee2b8", "#8fd3ff", "#ffb8e0"];
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let mode = "A", state = "menu", score = 0, apples = 0, combo = 0, maxCombo = 0;
+  let timeLeft = 30, round = 0, perfectCount = 0, goodCount = 0, missCount = 0;
+  let eating = false, queued = false, nextItem = "apple", lastEatAt = 0, sessionId = 0;
+  let timerId = null, bubbleTimer = null, toastTimer = null, judgeTimer = null, buffTimer = null;
+  let soundOn = true, audioCtx = null, rhythmPhase = 0;
+  let doubleUntil = 0, gingerShield = 0, litLamps = 0, santaShown = false;
+
+  // ---------- Audio (WebAudio synthesized, no external files) ----------
+  function ensureAudio() {
+    if (!soundOn) return null;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function noiseBurst(dur, freq, gainVal, delay = 0) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.value = freq; filter.Q.value = 1.2;
+    const g = ctx.createGain(); g.gain.value = gainVal;
+    src.connect(filter); filter.connect(g); g.connect(ctx.destination);
+    src.start(ctx.currentTime + delay);
+  }
+  function tone(freq, dur, type = "sine", vol = 0.14, delay = 0, endFreq = null) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + delay + dur);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+    g.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + delay + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(ctx.currentTime + delay); osc.stop(ctx.currentTime + delay + dur + 0.02);
+  }
+  const sfx = {
+    crunch() { noiseBurst(0.11, 1500, 0.24); tone(210, 0.09, "triangle", 0.1, 0, 110); },
+    chew() { noiseBurst(0.09, 950, 0.16, 0.02); noiseBurst(0.08, 1050, 0.13, 0.12); },
+    swallow() { tone(430, 0.18, "sine", 0.12, 0, 190); },
+    perfect() { tone(523, 0.14, "triangle", 0.14, 0); tone(659, 0.14, "triangle", 0.14, 0.08); tone(784, 0.26, "triangle", 0.16, 0.16); },
+    miss() { tone(240, 0.16, "square", 0.07, 0, 160); },
+    gift() { tone(880, 0.12, "sine", 0.12, 0); tone(1175, 0.2, "sine", 0.12, 0.1); },
+    finish() { tone(523, 0.2, "triangle", 0.12, 0); tone(659, 0.2, "triangle", 0.12, 0.14); tone(784, 0.4, "triangle", 0.14, 0.28); },
+    jingle() {
+      const notes = [[659,0],[659,0],[659,0.24],[659,0.36],[659,0.48],[659,0.72],[659,0.84],[784,0.96],[523,1.08],[587,1.2],[659,1.36]];
+      for (const [f, d] of notes) tone(f, 0.22, "triangle", 0.13, d);
+      tone(784, 0.6, "triangle", 0.15, 1.55);
+    }
+  };
+
+  // ---------- Canvas snow + particles ----------
+  const ctx = fx.getContext("2d");
+  let W = 0, H = 0, flakes = [], particles = [];
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    fx.width = Math.floor(W * dpr); fx.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = reducedMotion ? 20 : Math.min(110, Math.floor(W * H / 14000));
+    flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: 1 + Math.random() * 2.8, vy: 0.35 + Math.random() * 1.15,
+      vx: (Math.random() - 0.5) * 0.5, a: 0.35 + Math.random() * 0.55,
+      phase: Math.random() * Math.PI * 2
+    }));
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ---------- Christmas tree lamps & Santa ----------
+  function layoutTree() {
+    const r = bg.getBoundingClientRect();
+    const scale = Math.max(r.width / 1600, r.height / 914);
+    const ox = (r.width - 1600 * scale) / 2;
+    const oy = (r.height - 914 * scale) / 2;
+    treeOverlay.querySelectorAll(".lamp").forEach((el, i) => {
+      el.style.left = (ox + TREE_POINTS[i][0] * scale) + "px";
+      el.style.top = (oy + TREE_POINTS[i][1] * scale) + "px";
+    });
+  }
+  function initTree() {
+    treeOverlay.innerHTML = "";
+    TREE_POINTS.forEach((_, i) => {
+      const d = document.createElement("div");
+      d.className = "lamp";
+      d.style.setProperty("--lc", LAMP_COLORS[i % LAMP_COLORS.length]);
+      treeOverlay.appendChild(d);
+    });
+    layoutTree();
+  }
+  window.addEventListener("resize", layoutTree);
+  initTree();
+
+  function lightLamp(index) {
+    const lamps = treeOverlay.querySelectorAll(".lamp");
+    const el = lamps[index];
+    if (el) {
+      el.classList.add("on");
+      const r = el.getBoundingClientRect();
+      burst(r.left + 5, r.top + 5, [LAMP_COLORS[index % LAMP_COLORS.length], "#fff4dd"], 12, 2.8);
+    }
+    litLamps = Math.min(TREE_POINTS.length, litLamps + 1);
+    lampVal.textContent = litLamps + "/" + TREE_POINTS.length;
+    if (litLamps >= TREE_POINTS.length) summonSanta();
+  }
+  function summonSanta() {
+    if (santaShown) return;
+    santaShown = true;
+    santa.classList.remove("fly"); void santa.offsetWidth; santa.classList.add("fly");
+    sfx.jingle(); showToast("圣诞老人驾着雪橇来啦！");
+    burst(W * 0.3, H * 0.18, ["#ffd67a", "#ff7b7b", "#7ee2b8", "#ffffff"], 45, 6);
+  }
+
+  function burst(x, y, colors, amount = 22, power = 4.2) {
+    for (let i = 0; i < amount; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.5 + Math.random()) * power;
+      particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.5,
+        r: 1.8 + Math.random() * 3.6, life: 1, decay: 0.014 + Math.random() * 0.018,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+    if (particles.length > 260) particles.splice(0, particles.length - 260);
+  }
+  let lastFrame = performance.now(), lastHudTick = 0;
+  function loop(now) {
+    const dt = Math.min((now - lastFrame) / 16.67, 2.5); lastFrame = now;
+    ctx.clearRect(0, 0, W, H);
+    for (const f of flakes) {
+      f.y += f.vy * dt; f.x += (f.vx + Math.sin(now * 0.0008 + f.phase) * 0.3) * dt;
+      if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
+      if (f.x < -6) f.x = W + 6; if (f.x > W + 6) f.x = -6;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255," + f.a + ")"; ctx.fill();
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.13 * dt; p.life -= p.decay * dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.color; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (state === "playing" && mode === "C") updateRhythm(now);
+    if (state === "playing" && (doubleUntil > Date.now() || gingerShield > 0)) {
+      if (now - lastHudTick > 250) { lastHudTick = now; updateHUD(); }
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // Subtle parallax
+  if (!reducedMotion) {
+    document.addEventListener("mousemove", (e) => {
+      const dx = (e.clientX / W - 0.5) * 14, dy = (e.clientY / H - 0.5) * 10;
+      bg.style.transform = "translate(" + (-dx) + "px," + (-dy) + "px) scale(1.01)";
+    });
+  }
+
+  // ---------- Helpers ----------
+  function showBubble(text, ms = 1400) {
+    bubble.textContent = text; bubble.classList.add("show");
+    clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.remove("show"), ms);
+  }
+  function showToast(text, ms = 1900) {
+    toast.textContent = text; toast.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), ms);
+  }
+  function floatScore(x, y, text, color = "#ffd67a") {
+    const el = document.createElement("div");
+    el.className = "float-score"; el.textContent = text; el.style.color = color;
+    el.style.left = x + "px"; el.style.top = y + "px";
+    game.appendChild(el); setTimeout(() => el.remove(), 1000);
+  }
+  function getBest() { return Number(localStorage.getItem("xmas_apple_best") || 0); }
+  function saveBest() { if (score > getBest()) localStorage.setItem("xmas_apple_best", String(score)); }
+  function updateHUD() {
+    scoreVal.textContent = score; appleCount.textContent = apples; comboVal.textContent = combo;
+    bestVal.textContent = Math.max(getBest(), score);
+    if (mode === "B") { timerVal.textContent = Math.max(0, Math.ceil(timeLeft)); timerChip.classList.toggle("urgent", timeLeft <= 8); }
+    if (mode === "C") { roundVal.textContent = "第 " + Math.min(round + 1, 20) + " / 20 次"; }
+    lampChip.style.display = mode === "D" ? "inline-flex" : "none";
+    if (mode === "D") lampVal.textContent = litLamps + "/" + TREE_POINTS.length;
+    const left = Math.ceil((doubleUntil - Date.now()) / 1000);
+    const buffs = [];
+    if (mode === "B" && gingerShield > 0) buffs.push("姜饼护盾 ×" + gingerShield);
+    if (left > 0) buffs.push("星星糖 ×2 (" + left + "s)");
+    buffChip.textContent = buffs.join(" · ");
+    buffChip.style.display = buffs.length ? "inline-flex" : "none";
+  }
+  function setSnowClass(cls) {
+    snowmanWrap.classList.remove("prep", "bite", "chew", "happy", "miss");
+    void snowmanWrap.offsetWidth;
+    if (cls) snowmanWrap.classList.add(cls);
+  }
+  function mouthPoint() {
+    const r = snowmanWrap.getBoundingClientRect();
+    return { x: r.left + r.width * 0.47, y: r.top + r.height * 0.43 };
+  }
+  function trayPoint() {
+    const r = trayApple.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  function setItemSkin(key) {
+    const src = ITEMS[key].src;
+    appleImg.setAttribute("href", src);
+    trayApple.src = src;
+    trayApple.classList.toggle("gold", key === "gold" || key === "star");
+  }
+  function rollItem() {
+    const r = Math.random();
+    if (r < 0.60) return "apple";
+    if (r < 0.73) return "gold";
+    if (r < 0.82) return "gift";
+    if (r < 0.91) return "ginger";
+    return "star";
+  }
+  function scheduleNextItem() {
+    nextItem = rollItem();
+    setItemSkin(nextItem);
+  }
+  function applyItemBonus(item, mouth) {
+    if (item === "gift") {
+      const bonus = 25 + Math.floor(Math.random() * 36);
+      score += bonus;
+      floatScore(mouth.x - 60, mouth.y - 26, "礼物 +" + bonus, "#ffb8e0");
+      showToast("礼物盒 · 惊喜 +" + bonus + " 分！"); sfx.gift();
+    } else if (item === "ginger") {
+      combo += 2; maxCombo = Math.max(maxCombo, combo); score += 20; gingerShield += 1;
+      floatScore(mouth.x - 60, mouth.y - 26, "连击 +2", "#ffd67a");
+      showToast("姜饼人 · 连击 +2，获得护盾！"); sfx.gift();
+    } else if (item === "star") {
+      doubleUntil = Date.now() + 8000;
+      showToast("星星糖 · 8 秒双倍得分！"); sfx.gift();
+    }
+    if (mode === "B" && Math.random() < 0.10) {
+      timeLeft += 3; showToast("圣诞袜礼物 · 时间 +3 秒！"); sfx.gift();
+    }
+  }
+
+  // ---------- Eat animation engine ----------
+  function animateAppleFlight(from, to, duration, sid, onDone) {
+    const start = performance.now();
+    flyingApple.style.opacity = "1";
+    appleImg.setAttribute("mask", "url(#biteMask0)");
+    function step(now) {
+      if (sid !== sessionId) { flyingApple.style.opacity = "0"; return; }
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 2);
+      const x = from.x + (to.x - from.x) * ease;
+      const arc = Math.sin(Math.PI * t) * Math.min(110, W * 0.14);
+      const y = from.y + (to.y - from.y) * ease - arc;
+      const scale = 0.72 + 0.22 * ease;
+      const rot = -26 + 34 * ease;
+      flyingApple.style.transform = "translate(" + (x - 31) + "px," + (y - 31) + "px) scale(" + scale + ") rotate(" + rot + "deg)";
+      if (t < 1) requestAnimationFrame(step); else onDone();
+    }
+    requestAnimationFrame(step);
+  }
+
+  function playEat(quality, item, fast = false) {
+    if (eating) { queued = true; return; }
+    eating = true; queued = false;
+    const sid = sessionId;
+    const mouth = mouthPoint(), from = trayPoint();
+    const tempo = fast ? 0.65 : 1;
+    const biteDelay = (reducedMotion ? 160 : 330) * tempo;
+    const isApple = ITEMS[item].isApple;
+    const isGold = item === "gold";
+    trayApple.style.opacity = "0";
+    setSnowClass("prep");
+    feedBtn.classList.add("pressed"); setTimeout(() => feedBtn.classList.remove("pressed"), 130);
+
+    animateAppleFlight(from, { x: mouth.x + 2, y: mouth.y + 2 }, biteDelay, sid, () => {
+      if (sid !== sessionId) return;
+      // Bite 1
+      if (isApple) appleImg.setAttribute("mask", "url(#biteMask1)");
+      sfx.crunch();
+      burst(mouth.x, mouth.y, ["#ff5a5f", "#ffd67a", "#ffffff", "#ff9aa2"], quality === "perfect" ? 30 : 20);
+      setSnowClass("bite");
+      const gain = quality === "perfect" ? 30 : quality === "good" ? 15 : 10;
+      const doubleMul = Date.now() < doubleUntil ? 2 : 1;
+      const pts = gain * (isGold ? 2 : 1) * (1 + Math.min(combo, 10) * 0.1) * doubleMul;
+      const finalPts = Math.round(pts);
+      score += finalPts; apples += 1;
+      floatScore(mouth.x + 48, mouth.y - 16, "+" + finalPts + (isGold ? " ✨" : ""), isGold ? "#ffd67a" : "#fff4dd");
+      applyItemBonus(item, mouth);
+      updateHUD();
+
+      setTimeout(() => {
+        if (sid !== sessionId) return;
+        if (isApple) appleImg.setAttribute("mask", "url(#biteMask2)");
+        sfx.chew(); setSnowClass("chew");
+        burst(mouth.x + 10, mouth.y + 8, ["#ffd67a", "#ffffff"], 12, 2.8);
+      }, (reducedMotion ? 100 : 190) * tempo);
+
+      setTimeout(() => {
+        if (sid !== sessionId) return;
+        if (isApple) appleImg.setAttribute("mask", "url(#biteMask3)");
+        flyingApple.style.transition = "opacity .22s, transform .22s";
+        flyingApple.style.opacity = "0";
+        flyingApple.style.transform = "translate(" + (mouth.x - 31) + "px," + (mouth.y - 58) + "px) scale(.35) rotate(20deg)";
+        sfx.swallow();
+        setSnowClass("happy");
+        burst(mouth.x, mouth.y - 10, ["#ffd67a", "#ff8fa3", "#7ee2b8", "#ffffff"], 18, 3.4);
+        showBubble(quality === "perfect" ? "完美咬合！太甜啦～" : LINES[Math.floor(Math.random() * LINES.length)]);
+      }, (reducedMotion ? 200 : 400) * tempo);
+
+      setTimeout(() => {
+        if (sid !== sessionId) return;
+        flyingApple.style.transition = "none";
+        trayApple.style.opacity = "1";
+        eating = false;
+        lastEatAt = performance.now();
+        afterEat(quality);
+        if (queued && state === "playing") {
+          queued = false;
+          lastEatAt = 0;
+          setTimeout(() => { if (sid === sessionId) handleFeed(true); }, 40);
+        }
+      }, (reducedMotion ? 420 : 920) * tempo);
+    });
+  }
+
+  function afterEat(quality) {
+    if (state !== "playing") return;
+    // Achievements in Mode A
+    if (mode === "A") {
+      const hit = ACHIEVEMENTS.find((a) => a.n === apples);
+      if (hit) { showToast(hit.t); sfx.gift(); burst(W / 2, H * 0.3, ["#ffd67a", "#ff8fa3", "#7ee2b8"], 36, 6); }
+      if (apples > 0 && apples % 24 === 0) summonSanta();
+    }
+    if (mode === "D") {
+      if (litLamps < TREE_POINTS.length) lightLamp(litLamps);
+      if (litLamps >= TREE_POINTS.length) { updateHUD(); setTimeout(() => { if (state === "playing") finishGame(); }, 4000); return; }
+    }
+    if (mode === "C") {
+      round += 1;
+      if (mode === "C" && round >= 20) { finishGame(); return; }
+    }
+    updateHUD();
+    scheduleNextItem();
+  }
+
+  // ---------- Rhythm meter (Mode C) ----------
+  function updateRhythm(now) {
+    const cycle = reducedMotion ? 2600 : 1750;
+    rhythmPhase = (now % cycle) / cycle;
+    const pct = reducedMotion ? rhythmPhase : (1 - Math.cos(rhythmPhase * Math.PI * 2)) / 2 * 100;
+    cursor.style.left = pct.toFixed(2) + "%";
+    window.__rhythmPos = pct;
+  }
+  function judgeRhythm() {
+    const p = window.__rhythmPos || 0;
+    if (p >= 70 && p <= 88) return "perfect";
+    if (p >= 60 && p <= 96) return "good";
+    return "miss";
+  }
+  function showJudge(text, color) {
+    judgeText.textContent = text; judgeText.style.color = color; judgeText.classList.add("show");
+    clearTimeout(judgeTimer); judgeTimer = setTimeout(() => judgeText.classList.remove("show"), 700);
+  }
+
+  // ---------- Input ----------
+  function handleFeed(fastQueue = false) {
+    if (state !== "playing") return;
+    ensureAudio();
+    if (mode === "C" && eating) return; // rhythm mode strictly waits for judgement
+    if (mode === "C") {
+      const q = judgeRhythm();
+      if (q === "miss") {
+        if (gingerShield > 0) {
+          gingerShield -= 1;
+          sfx.gift(); setSnowClass("happy");
+          showJudge("姜饼护盾化解失误！", "#ffd67a");
+          showBubble("姜饼人替我挡下啦～");
+          burst(mouthPoint().x, mouthPoint().y, ["#ffd67a", "#ffb8e0"], 18, 3);
+          updateHUD();
+          return;
+        }
+        combo = 0; missCount += 1; round += 1;
+        sfx.miss(); setSnowClass("miss");
+        showJudge("差一点点～", "#ff9aa2");
+        showBubble("没咬到！等指针进甜蜜区哦");
+        burst(mouthPoint().x, mouthPoint().y, ["#ffffff"], 8, 2);
+        updateHUD();
+        if (round >= 20) setTimeout(finishGame, 450);
+        else scheduleNextItem();
+        return;
+      }
+      if (q === "perfect") { perfectCount += 1; showJudge("完美咬合 PERFECT!", "#ffd67a"); }
+      else { goodCount += 1; showJudge("不错 GOOD", "#7ee2b8"); }
+      combo += 1; maxCombo = Math.max(maxCombo, combo);
+      if (q === "perfect") sfx.perfect();
+      playEat(q, nextItem, fastQueue);
+      return;
+    }
+
+    // Modes A, B and D
+    combo = (performance.now() - lastEatAt < 1400) ? combo + 1 : 1;
+    maxCombo = Math.max(maxCombo, combo);
+    if (mode === "B" && combo > 0 && combo % 8 === 0) { showToast("连击 ×" + combo + "！火力全开～"); sfx.gift(); }
+    playEat("normal", nextItem, fastQueue || eating || combo >= 6);
+  }
+
+  feedBtn.addEventListener("click", handleFeed);
+  stage.addEventListener("click", handleFeed);
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "Enter") {
+      if (state === "playing") { e.preventDefault(); handleFeed(); }
+    }
+  });
+  $("soundBtn").addEventListener("click", () => {
+    soundOn = !soundOn; $("soundBtn").textContent = soundOn ? "♪" : "×";
+    $("soundBtn").title = soundOn ? "关闭音效" : "开启音效";
+    if (soundOn) sfx.gift();
+  });
+  document.querySelectorAll(".mode-card").forEach((el) => el.addEventListener("click", () => startGame(el.dataset.mode)));
+  $("againBtn").addEventListener("click", () => startGame(mode));
+
+  // ---------- Game lifecycle ----------
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function startGame(selected) {
+    stopTimer(); ensureAudio();
+    sessionId += 1; flyingApple.style.opacity = "0"; flyingApple.style.transition = "none";
+    mode = selected; state = "playing";
+    score = 0; apples = 0; combo = 0; maxCombo = 0; timeLeft = 30;
+    round = 0; perfectCount = 0; goodCount = 0; missCount = 0;
+    eating = false; queued = false; lastEatAt = 0;
+    doubleUntil = 0; gingerShield = 0; litLamps = 0; santaShown = false;
+    treeOverlay.querySelectorAll(".lamp").forEach((el) => el.classList.remove("on"));
+    santa.classList.remove("fly");
+    startOverlay.classList.add("hidden"); resultOverlay.classList.add("hidden");
+    modeChip.textContent = MODE_NAMES[mode];
+    timerChip.style.display = mode === "B" ? "inline-flex" : "none";
+    rhythmBox.classList.toggle("active", mode === "C");
+    feedLabel.textContent = mode === "C" ? "踩准节奏 · 咬下去！" : "喂小雪人吃苹果";
+    hintLine.textContent = mode === "A" ? "不限时慢慢喂，每 5 颗解锁一个平安夜成就"
+      : mode === "B" ? "30 秒倒计时，连击越高分数倍率越高，留意金苹果、礼物盒和圣诞袜"
+      : mode === "C" ? "指针进入绿色甜蜜区时点击，20 次机会冲击 S 级，姜饼人可挡失误"
+      : "每吃一颗点亮树上一盏彩灯，集满 24 颗召唤圣诞老人";
+    scheduleNextItem();
+    setSnowClass("");
+    showBubble(mode === "A" ? (isChristmas ? "圣诞快乐！慢慢喂我吧～" : "平安夜快乐！慢慢喂我吧～")
+      : mode === "B" ? "30 秒！看你能喂我吃几颗～"
+      : mode === "C" ? "看准甜蜜区，咔嚓一口！" : "一起点亮圣诞树吧！", 1800);
+    updateHUD();
+    if (mode === "B") {
+      timerId = setInterval(() => {
+        timeLeft -= 0.1;
+        if (timeLeft <= 0) { timeLeft = 0; updateHUD(); finishGame(); return; }
+        if (Math.floor(timeLeft) !== Math.floor(timeLeft + 0.1)) updateHUD();
+      }, 100);
+    }
+  }
+  function finishGame() {
+    stopTimer(); state = "result"; eating = false; queued = false;
+    sfx.finish(); saveBest();
+    $("rScore").textContent = score;
+    $("rApples").textContent = apples;
+    $("rCombo").textContent = maxCombo;
+    if (mode === "B") {
+      $("resultTitle").textContent = "时间到！";
+      $("resultSub").textContent = score >= 600 ? "太厉害了，小雪人已经吃撑啦！" : (isChristmas ? "圣诞节也要记得吃苹果哦～" : "平安夜也要记得吃苹果哦～");
+    } else if (mode === "C") {
+      const rate = perfectCount / 20;
+      const rank = rate >= 0.65 ? "S" : rate >= 0.4 ? "A" : rate >= 0.2 ? "B" : "C";
+      $("resultTitle").textContent = "节奏评级 " + rank;
+      $("resultSub").textContent = "完美 " + perfectCount + " · 良好 " + goodCount + " · 失误 " + missCount;
+    } else if (mode === "D") {
+      $("resultTitle").textContent = "圣诞树点亮啦！";
+      $("resultSub").textContent = "24 盏彩灯全亮，圣诞老人带着礼物飞过夜空～";
+    } else {
+      $("resultTitle").textContent = isChristmas ? "圣诞快乐！" : "平安夜快乐！";
+      $("resultSub").textContent = "一共吃了 " + apples + " 颗苹果，甜到心里啦～";
+    }
+    blessingText.textContent = BLESSING;
+    blessingBox.style.display = "block";
+    resultOverlay.classList.remove("hidden");
+  }
+  $("copyBtn").addEventListener("click", () => {
+    const txt = BLESSING.replace("\n", " ");
+    const done = () => showToast("圣诞祝福已复制，快发给朋友吧！");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, done);
+    else done();
+  });
+  if (isChristmas) {
+    $("gameTitle").textContent = "圣诞快乐 · 吃苹果";
+    $("gameLead").textContent = "今天就是圣诞节，和戴红帽的小雪人一起点亮圣诞树吧";
+    $("hubTitle").textContent = "圣诞快乐 · 双节入口";
+  }
+  const hubOverlay = $("hubOverlay"), submenuOverlay = $("submenuOverlay"), activityOverlay = $("activityOverlay");
+  const submenuTitle = $("submenuTitle"), submenuLead = $("submenuLead"), submenuGrid = $("submenuGrid");
+  function hideAllMenus() {
+    hubOverlay.classList.add("hidden"); submenuOverlay.classList.add("hidden");
+    startOverlay.classList.add("hidden"); resultOverlay.classList.add("hidden");
+  }
+  function stopActivity() {
+    if (window.XmasActivities && window.XmasActivities.stop) window.XmasActivities.stop();
+    document.body.classList.remove("activity-mode");
+  }
+  function showHub() {
+    stopTimer(); sessionId += 1; state = "menu"; flyingApple.style.opacity = "0";
+    stopActivity(); hideAllMenus();
+    $("hubBest").textContent = "历史最高分：" + getBest();
+    hubOverlay.classList.remove("hidden");
+  }
+  function showAppleMenu() {
+    stopTimer(); sessionId += 1; state = "menu";
+    stopActivity(); hideAllMenus();
+    $("startBest").textContent = "历史最高分：" + getBest();
+    startOverlay.classList.remove("hidden");
+  }
+  function showXmasMenu() {
+    stopTimer(); sessionId += 1; state = "menu";
+    stopActivity(); hideAllMenus();
+    submenuTitle.textContent = "圣诞玩法 · 子菜单";
+    submenuLead.textContent = "七个不依赖吃苹果的圣诞小游戏，挑一个开始吧";
+    if (window.XmasActivities && window.XmasActivities.renderMenu) window.XmasActivities.renderMenu(submenuGrid);
+    submenuOverlay.classList.remove("hidden");
+  }
+  $("hubEve").addEventListener("click", showAppleMenu);
+  $("hubDay").addEventListener("click", showXmasMenu);
+  $("appleMenuBack").addEventListener("click", showHub);
+  $("submenuBack").addEventListener("click", showHub);
+  $("menuBtn").addEventListener("click", showAppleMenu);
+  $("switchBtn").addEventListener("click", showAppleMenu);
+  window.XmasCore = {
+    sfx, tone, burst, showToast, showBubble, floatScore, getBest, saveBest,
+    bg, treeOverlay, TREE_POINTS, LAMP_COLORS, layoutTree,
+    reducedMotion, isChristmas, BLESSING, activityOverlay,
+    addScore: (n) => { score += n; saveBest(); updateHUD(); },
+    getScore: () => score,
+    showHub, showAppleMenu, showXmasMenu
+  };
+  updateHUD();
+  showHub();
+})();
+</script>
+<script src="js/christmas.js"></script>
+</body>
+</html>

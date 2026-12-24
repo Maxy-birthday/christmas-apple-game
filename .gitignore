@@ -1,0 +1,8 @@
+# 工具生成的本地记忆/缓存，非站点文件
+.workbuddy/
+
+# 编辑器与系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
