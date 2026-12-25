@@ -1183,7 +1183,23 @@
   .deco-lamp { border-radius:50%; background:var(--lc); box-shadow:0 0 10px 4px var(--lc),0 0 20px 8px var(--lc); animation:decoLampBlink 2.4s ease-in-out infinite; }
   @keyframes decoLampBlink { 0%,100% { opacity:.82; } 50% { opacity:1; filter:brightness(1.35); } }
   .tree-tools { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; width:100%; margin-top:10px; }
-  .deco-bar { display:flex; gap:6px; justify-content:center; padding:8px 10px; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
+  /* 注意：不能用 justify-content:center，溢出内容会被对称分到两侧导致左端永远滚不到 */
+  .deco-bar { display:flex; gap:6px; justify-content:flex-start; align-items:center;
+    width:max-content; max-width:100%; padding:8px 10px;
+    overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch;
+    touch-action:pan-x; scrollbar-width:thin; }
+  .deco-bar::-webkit-scrollbar { height:5px; }
+  .deco-bar::-webkit-scrollbar-thumb { background:rgba(255,214,122,.45); border-radius:99px; }
+  /* 移动端保存预览：长按图片保存到相册的兜底 */
+  .save-preview { position:absolute; inset:0; z-index:12; display:grid; place-items:center;
+    background:rgba(8,12,30,.86); backdrop-filter:blur(8px); padding:16px; }
+  .save-box { width:min(92vw,560px); max-height:100%; overflow-y:auto; text-align:center; padding:18px; }
+  .save-box h3 { margin:0 0 6px; color:var(--gold); font-size:20px; font-family:"Noto Serif SC","Songti SC",serif; }
+  .save-box p { margin:0 0 10px; font-size:12px; line-height:1.6; color:rgba(255,244,221,.8); }
+  .save-img { display:block; width:100%; max-height:52vh; object-fit:contain; border-radius:10px; border:1px solid var(--panel-border); }
+  .save-img.card-img { width:auto; max-width:100%; max-height:58vh; margin:0 auto; }
+  .save-box .btn-row { display:flex; gap:10px; justify-content:center; margin-top:12px; }
+  .save-box .act-btn { text-decoration:none; display:inline-block; }
   .deco-chip { flex:0 0 auto; border:1px solid rgba(255,236,196,.25); background:rgba(255,255,255,.06); border-radius:10px; padding:5px 9px; cursor:pointer; font-size:12px; color:var(--cream); display:flex; align-items:center; gap:5px; }
   .deco-chip.on { border-color:var(--gold); background:rgba(255,214,122,.18); }
   .deco-chip .swatch { width:12px; height:12px; border-radius:50%; background:var(--lc); box-shadow:0 0 6px var(--lc); }
@@ -1192,7 +1208,8 @@
   @media (max-width:720px) {
     .tree-stage { width:100%; aspect-ratio:auto; height:min(66vh,100%); }
     .tree-tools { margin-top:8px; gap:6px; }
-    .deco-bar { padding:6px 8px; scrollbar-width:thin; }
+    .deco-bar { padding:6px 8px; scroll-padding-inline:8px; }
+    .save-img { max-height:46vh; }
     .deco-chip { padding:4px 7px; font-size:11px; }
     .deco-chip img { width:20px; height:20px; }
   }
@@ -1544,43 +1561,94 @@
       const done = () => core.showToast("祝福语已复制！");
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, done); else done();
     });
-    ctx.on($("cExport"), "click", async () => {
-      try {
-        const W = 900, H = 1200, c = document.createElement("canvas");
-        c.width = W; c.height = H; const g = c.getContext("2d");
-        const bg = await loadImg("assets/background.jpg");
-        const s = Math.max(W / bg.width, H / bg.height);
-        g.drawImage(bg, (W - bg.width * s) / 2, (H - bg.height * s) / 2, bg.width * s, bg.height * s);
-        const cls = bgEl.className.replace("card-bg", "").trim();
-        if (cls === "warm") { g.fillStyle = "rgba(255,196,120,.18)"; g.fillRect(0, 0, W, H); }
-        if (cls === "aurora") { g.fillStyle = "rgba(126,226,184,.15)"; g.fillRect(0, 0, W, H); }
-        for (const it of placed) {
-          const im = await loadImg(it.src);
-          const box = BASE * (it.scale || 1) / 100 * W; // 与预览方框同比例，保证所见即所得
-          const k = box / Math.max(im.width, im.height);
-          const dw = im.width * k, dh = im.height * k;
-          g.drawImage(im, it.x / 100 * W - dw / 2, it.y / 100 * H - dh / 2, dw, dh);
+    // ---- 导出：预加载素材保证同步出图（守住移动端用户手势），移动端提供可长按保存的预览层 ----
+    const embed = (src) => (window.__EMBED__ && window.__EMBED__[src]) || src;
+    const imgCache = new Map();
+    function cached(src) {
+      if (!imgCache.has(src)) { const im = new Image(); im.src = embed(src); imgCache.set(src, im); }
+      const im = imgCache.get(src);
+      return im && im.complete && im.naturalWidth ? im : null;
+    }
+    // 进入玩法即预载全部素材，完成后用「已 onload 的 Image」写回缓存，点击导出时可同步出图
+    Promise.all(["assets/background.jpg"].concat(stickers).map((s) =>
+      loadImg(s).then((im) => imgCache.set(s, im)).catch(() => {})));
+    const CARD_W = 900, CARD_H = 1200;
+    function drawCard(g, get) {
+      const bg = get("assets/background.jpg");
+      const s = Math.max(CARD_W / bg.width, CARD_H / bg.height);
+      g.drawImage(bg, (CARD_W - bg.width * s) / 2, (CARD_H - bg.height * s) / 2, bg.width * s, bg.height * s);
+      const cls = bgEl.className.replace("card-bg", "").trim();
+      if (cls === "warm") { g.fillStyle = "rgba(255,196,120,.18)"; g.fillRect(0, 0, CARD_W, CARD_H); }
+      if (cls === "aurora") { g.fillStyle = "rgba(126,226,184,.15)"; g.fillRect(0, 0, CARD_W, CARD_H); }
+      for (const it of placed) {
+        const im = get(it.src);
+        const box = BASE * (it.scale || 1) / 100 * CARD_W; // 与预览方框同比例，保证所见即所得
+        const k = box / Math.max(im.width, im.height);
+        const dw = im.width * k, dh = im.height * k;
+        g.drawImage(im, it.x / 100 * CARD_W - dw / 2, it.y / 100 * CARD_H - dh / 2, dw, dh);
+      }
+      g.fillStyle = "rgba(14,22,48,.78)";
+      roundRect(g, 60, CARD_H - 250, CARD_W - 120, 190, 24); g.fill();
+      g.fillStyle = "#fff4dd"; g.font = "500 30px 'Microsoft YaHei',sans-serif";
+      g.textAlign = "center";
+      const lines = [];
+      $("cInput").value.split("\n").forEach((ln) => {
+        let buf = "";
+        for (const ch of ln) {
+          if (buf.length >= 22) { lines.push(buf); buf = ""; }
+          buf += ch;
         }
-        g.fillStyle = "rgba(14,22,48,.78)";
-        roundRect(g, 60, H - 250, W - 120, 190, 24); g.fill();
-        g.fillStyle = "#fff4dd"; g.font = "500 30px 'Microsoft YaHei',sans-serif";
-        g.textAlign = "center";
-        const lines = [];
-        $("cInput").value.split("\n").forEach((ln) => {
-          let buf = "";
-          for (const ch of ln) {
-            if (buf.length >= 22) { lines.push(buf); buf = ""; }
-            buf += ch;
-          }
-          lines.push(buf);
-        });
-        lines.slice(0, 3).forEach((ln, i) => g.fillText(ln, W / 2, H - 180 + i * 42));
-        g.fillStyle = "#ffd67a"; g.font = "500 22px 'Microsoft YaHei',sans-serif";
-        g.fillText("圣诞快乐 · 来自小雪人的祝福", W / 2, H - 82);
-        const a = document.createElement("a"); a.download = "圣诞快乐贺卡.png"; a.href = c.toDataURL("image/png"); a.click();
-        cardScore += 30; addLive(ctx, 30, cardScore);
-        core.showToast("贺卡已导出，快发给朋友吧！"); core.sfx.jingle();
-      } catch (err) { core.showToast("导出失败：" + (err && err.message ? err.message : "请重试")); }
+        lines.push(buf);
+      });
+      lines.slice(0, 3).forEach((ln, i) => g.fillText(ln, CARD_W / 2, CARD_H - 180 + i * 42));
+      g.fillStyle = "#ffd67a"; g.font = "500 22px 'Microsoft YaHei',sans-serif";
+      g.fillText("圣诞快乐 · 来自小雪人的祝福", CARD_W / 2, CARD_H - 82);
+    }
+    function newCardCanvas() { const c = document.createElement("canvas"); c.width = CARD_W; c.height = CARD_H; return c; }
+    function buildSync() {
+      if (!cached("assets/background.jpg") || placed.some((it) => !cached(it.src))) return null;
+      const c = newCardCanvas(); drawCard(c.getContext("2d"), cached); return c;
+    }
+    async function buildAsync() {
+      const srcs = ["assets/background.jpg"].concat(placed.map((it) => it.src));
+      const miss = srcs.filter((s) => !cached(s));
+      const imgs = await Promise.all(miss.map(loadImg));
+      miss.forEach((s, i) => imgCache.set(s, imgs[i]));
+      const c = newCardCanvas(); drawCard(c.getContext("2d"), cached); return c;
+    }
+    const isMobile = () => window.innerWidth <= 720 ||
+      (window.matchMedia && matchMedia("(pointer: coarse)").matches) ||
+      /Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(navigator.userAgent);
+    function showCardPreview(url) {
+      const box = document.createElement("div");
+      box.className = "save-preview";
+      box.innerHTML = '<div class="save-box act-panel"><h3>贺卡已生成</h3>' +
+        '<p>长按下方图片可保存到相册、发给朋友；若浏览器支持，也可点击按钮直接下载 PNG</p>' +
+        '<img class="save-img card-img" src="' + url + '" alt="圣诞贺卡">' +
+        '<div class="btn-row"><a class="act-btn primary" id="cvDown" download="圣诞快乐贺卡.png" href="' + url + '">下载 PNG</a>' +
+        '<button class="act-btn" id="cvClose">关闭</button></div></div>';
+      ctx.root.appendChild(box);
+      ctx.on($("cvClose"), "click", () => box.remove());
+      ctx.on(box, "click", (e) => { if (e.target === box) box.remove(); });
+    }
+    function doExport(c) {
+      const url = c.toDataURL("image/png");
+      cardScore += 30; addLive(ctx, 30, cardScore);
+      core.sfx.jingle();
+        // 移动端不额外弹 toast：预览层自带标题与长按说明，避免与竖图预览标题重叠
+        if (isMobile()) { showCardPreview(url); }
+        else {
+        const a = document.createElement("a"); a.download = "圣诞快乐贺卡.png"; a.href = url; a.click();
+        core.showToast("贺卡已导出，快发给朋友吧！");
+      }
+    }
+    const exportFail = (err) => core.showToast("导出失败：" + (err && err.message ? err.message : "请重试"));
+    ctx.on($("cExport"), "click", () => {
+      try {
+        const c = buildSync();           // 命中缓存 → 同步出图，完整保住用户手势
+        if (c) { doExport(c); return; }
+        buildAsync().then(doExport).catch(exportFail); // 冷启动兜底
+      } catch (err) { exportFail(err); }
     });
   }
   function roundRect(g, x, y, w, h, r) {
@@ -1803,26 +1871,69 @@
       if (i >= 0) { el.remove(); placed.splice(i, 1); if (sel && sel.el === el) sel = null; updateCount(); }
     });
     ctx.on($("dClear"), "click", () => { placed.length = 0; layer.innerHTML = ""; sel = null; drag = null; updateCount(); });
+    // 预加载导出素材：点击保存时可同步出图，避免 await 丢失移动端浏览器要求的用户手势
+    const imgCache = new Map();
+    function cached(src) {
+      if (!imgCache.has(src)) { const im = new Image(); im.src = embed(src); imgCache.set(src, im); }
+      const im = imgCache.get(src);
+      return im && im.complete && im.naturalWidth ? im : null;
+    }
+    cached("assets/tree_scene.jpg");
+    palette.forEach((p) => { if (p.src) cached(p.src); });
+    function drawDecor(g, get) {
+      g.drawImage(get("assets/tree_scene.jpg"), 0, 0, IMG_W, IMG_H);
+      for (const it of placed) {
+        const ix = it.u * IMG_W, iy = it.v * IMG_H;
+        if (it.p.lamp) {
+          g.beginPath(); g.arc(ix, iy, it.size / 2, 0, Math.PI * 2); g.fillStyle = it.p.lamp; g.fill();
+          g.beginPath(); g.arc(ix, iy, it.size, 0, Math.PI * 2); g.fillStyle = it.p.lamp + "55"; g.fill();
+        } else {
+          g.drawImage(get(it.p.src), ix - it.size / 2, iy - it.size / 2, it.size, it.size);
+        }
+      }
+      g.fillStyle = "#ffd67a"; g.font = "500 34px 'Microsoft YaHei',sans-serif"; g.textAlign = "center";
+      g.fillText("我的圣诞树 · 圣诞快乐", IMG_W / 2, 80);
+    }
+    function newCanvas() {
+      const c = document.createElement("canvas"); c.width = IMG_W; c.height = IMG_H; return c;
+    }
+    function buildSync() {
+      if (!cached("assets/tree_scene.jpg") || placed.some((it) => it.p.src && !cached(it.p.src))) return null;
+      const c = newCanvas(); drawDecor(c.getContext("2d"), cached); return c;
+    }
+    async function buildAsync() {
+      const srcs = ["assets/tree_scene.jpg"].concat(placed.filter((it) => it.p.src).map((it) => it.p.src));
+      const imgs = await Promise.all(srcs.map(loadImg));
+      srcs.forEach((s, i) => imgCache.set(s, imgs[i]));
+      const c = newCanvas(); drawDecor(c.getContext("2d"), cached); return c;
+    }
+    const isMobile = () => window.innerWidth <= 720 ||
+      (window.matchMedia && matchMedia("(pointer: coarse)").matches) ||
+      /Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(navigator.userAgent);
+    // 移动端 <a download> + data URI 常被 Safari / 微信内置浏览器忽略，提供可长按保存的预览层兜底
+    function showSavePreview(url) {
+      const box = document.createElement("div");
+      box.className = "save-preview";
+      box.innerHTML = '<div class="save-box act-panel"><h3>作品已生成</h3>' +
+        '<p>长按下方图片可保存到相册；若浏览器支持，也可点击按钮直接下载 PNG</p>' +
+        '<img class="save-img" src="' + url + '" alt="我的圣诞树">' +
+        '<div class="btn-row"><a class="act-btn primary" id="svDown" download="我的圣诞树.png" href="' + url + '">下载 PNG</a>' +
+        '<button class="act-btn" id="svClose">关闭</button></div></div>';
+      ctx.root.appendChild(box);
+      ctx.on($("svClose"), "click", () => box.remove());
+      ctx.on(box, "click", (e) => { if (e.target === box) box.remove(); });
+    }
     ctx.on($("dSave"), "click", async () => {
       try {
-        const W = IMG_W, H = IMG_H, c = document.createElement("canvas");
-        c.width = W; c.height = H; const g = c.getContext("2d");
-        g.drawImage(await loadImg("assets/tree_scene.jpg"), 0, 0, W, H);
-        for (const it of placed) {
-          const ix = it.u * W, iy = it.v * H;
-          if (it.p.lamp) {
-            g.beginPath(); g.arc(ix, iy, it.size / 2, 0, Math.PI * 2); g.fillStyle = it.p.lamp; g.fill();
-            g.beginPath(); g.arc(ix, iy, it.size, 0, Math.PI * 2); g.fillStyle = it.p.lamp + "55"; g.fill();
-          } else {
-            const im = await loadImg(it.p.src);
-            g.drawImage(im, ix - it.size / 2, iy - it.size / 2, it.size, it.size);
-          }
-        }
-        g.fillStyle = "#ffd67a"; g.font = "500 34px 'Microsoft YaHei',sans-serif"; g.textAlign = "center";
-        g.fillText("我的圣诞树 · 圣诞快乐", W / 2, 80);
-        const a = document.createElement("a"); a.download = "我的圣诞树.png"; a.href = c.toDataURL("image/png"); a.click();
+        const c = buildSync() || await buildAsync();
+        const url = c.toDataURL("image/png");
         treeScore += 20; addLive(ctx, 20, treeScore);
-        core.showToast("圣诞树作品已保存！"); core.sfx.jingle();
+        core.sfx.jingle();
+        if (isMobile()) { showSavePreview(url); core.showToast("作品已生成，长按图片可保存"); }
+        else {
+          const a = document.createElement("a"); a.download = "我的圣诞树.png"; a.href = url; a.click();
+          core.showToast("圣诞树作品已保存！");
+        }
       } catch (err) { core.showToast("保存失败：" + (err && err.message ? err.message : "请重试")); }
     });
   }
